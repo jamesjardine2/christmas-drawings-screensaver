@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Christmas Drawings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #0c1a2b;
+    --pine: #0f3b2e;
+    --berry: #c8372d;
+    --gold: #f3c969;
+    --snow: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(243, 201, 105, 0.14), transparent 55%),
+      radial-gradient(ellipse at 85% 100%, rgba(200, 55, 45, 0.18), transparent 60%),
+      linear-gradient(160deg, var(--night) 0%, #10283a 45%, var(--pine) 100%);
+    font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+    color: var(--snow);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.idle { cursor: none; }
+
+  /* Fairy lights along the top */
+  .lights {
+    position: fixed; top: 0; left: 0; right: 0; height: 70px;
+    pointer-events: none; z-index: 3;
+  }
+  .lights svg { width: 100%; height: 100%; }
+  .bulb { animation: twinkle 3s ease-in-out infinite; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  #snow { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+
+  /* The stage that holds the pictures */
+  .stage {
+    position: fixed; inset: 0; z-index: 2;
+    display: grid; place-items: center;
+    padding: 9vh 6vw 13vh;
+  }
+  .slide {
+    grid-area: 1 / 1;
+    display: flex; flex-direction: column; align-items: center;
+    max-width: 100%; max-height: 100%;
+    opacity: 0;
+    transform: translateY(4vh) scale(0.92) rotate(var(--tilt, 0deg));
+    transition: opacity 1.4s ease, transform 1.6s cubic-bezier(.2,.8,.2,1);
+  }
+  .slide.show {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(var(--tilt, 0deg));
+  }
+  .slide.leave {
+    opacity: 0;
+    transform: translateY(-3vh) scale(1.04) rotate(var(--tilt, 0deg));
+  }
+  .frame {
+    background: #fffdf7;
+    padding: clamp(10px, 1.6vmin, 22px);
+    border-radius: 14px;
+    box-shadow:
+      0 30px 60px rgba(0, 0, 0, 0.45),
+      0 0 0 6px rgba(255, 255, 255, 0.06);
+    animation: drift 14s ease-in-out infinite alternate;
+  }
+  .frame img {
+    display: block;
+    max-width: calc(88vw - 44px);
+    max-height: calc(74vh - 44px);
+    width: auto; height: auto;
+    border-radius: 6px;
+  }
+  @keyframes drift {
+    from { transform: translateY(-0.6vh); }
+    to   { transform: translateY(0.6vh); }
+  }
+  .caption {
+    margin-top: 2.2vh;
+    font-size: clamp(18px, 3.4vmin, 44px);
+    font-weight: 600;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+    text-align: center;
+  }
+  .caption:empty { display: none; }
+
+  /* Title banner at the bottom */
+  .banner {
+    position: fixed; left: 0; right: 0; bottom: 3.2vh; z-index: 3;
+    text-align: center; pointer-events: none;
+    font-size: clamp(18px, 3vmin, 40px);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--gold);
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  }
+  .banner:empty { display: none; }
+
+  /* Progress dots */
+  .dots {
+    position: fixed; right: 2.4vw; bottom: 3.6vh; z-index: 3;
+    display: flex; gap: 8px; pointer-events: none;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.28);
+    transition: background 0.6s, transform 0.6s;
+  }
+  .dot.on { background: var(--gold); transform: scale(1.35); }
+
+  /* Help hint, shown briefly at start and when the mouse moves */
+  .hint {
+    position: fixed; top: 80px; left: 50%; z-index: 4;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.55);
+    padding: 10px 20px; border-radius: 999px;
+    font-size: 16px; font-weight: 500;
+    opacity: 0; transition: opacity 0.6s;
+    pointer-events: none; white-space: nowrap;
+  }
+  body:not(.idle) .hint { opacity: 1; }
+  .paused-badge {
+    position: fixed; top: 80px; right: 2.4vw; z-index: 4;
+    background: var(--berry); padding: 6px 14px; border-radius: 999px;
+    font-size: 15px; display: none;
+  }
+  body.paused .paused-badge { display: block; }
+
+  .empty {
+    font-size: 28px; text-align: center; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="lights" aria-hidden="true"><svg id="lights" preserveAspectRatio="none"></svg></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main class="stage" id="stage"></main>
+
+<div class="banner" id="banner"></div>
+<div class="dots" id="dots"></div>
+<div class="hint">Click for full screen &nbsp;·&nbsp; ← → to move &nbsp;·&nbsp; Space to pause</div>
+<div class="paused-badge">Paused</div>
+
+<script src="pictures.js"></script>
+<script>
+(function () {
+  // ---------- Settings (can be changed with the web address) ----------
+  // Examples:  index.html?seconds=8     index.html?shuffle=no
+  const params = new URLSearchParams(location.search);
+  const SECONDS = Math.max(3, Number(params.get("seconds")) || 12);
+  const SHUFFLE = params.get("shuffle") !== "no";
+
+  const pictures = (typeof PICTURES !== "undefined" ? PICTURES : [])
+    .map(p => typeof p === "string" ? { file: p, caption: "" } : p)
+    .filter(p => p && p.file);
+
+  document.getElementById("banner").textContent =
+    typeof SLIDESHOW_TITLE !== "undefined" ? SLIDESHOW_TITLE : "";
+
+  const stage = document.getElementById("stage");
+  const dotsEl = document.getElementById("dots");
+
+  if (!pictures.length) {
+    stage.innerHTML = '<p class="empty">No drawings yet.<br>Add some to pictures.js</p>';
+  }
+
+  // ---------- Order ----------
+  function shuffled(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  let order = SHUFFLE ? shuffled(pictures) : pictures.slice();
+  let index = -1;
+  let timer = null;
+  let paused = false;
+  let current = null;
+
+  // Dots (only when there are few enough to fit nicely)
+  const showDots = pictures.length > 1 && pictures.length <= 40;
+  if (showDots) {
+    order.forEach(() => {
+      const d = document.createElement("div");
+      d.className = "dot";
+      dotsEl.appendChild(d);
+    });
+  }
+
+  function src(p) { return "drawings/" + encodeURIComponent(p.file); }
+
+  function preload(p) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src(p);
+    });
+  }
+
+  async function go(step) {
+    if (!pictures.length) return;
+    clearTimeout(timer);
+
+    let next = index + step;
+    if (next >= order.length) {
+      // New lap: reshuffle, but avoid showing the same picture twice in a row
+      if (SHUFFLE && order.length > 2) {
+        const last = order[order.length - 1];
+        do { order = shuffled(pictures); } while (order[0] === last);
+      }
+      next = 0;
+    }
+    if (next < 0) next = order.length - 1;
+    index = next;
+
+    const p = order[index];
+    const img = await preload(p);
+    if (!img) { // Skip files that are missing or broken
+      console.warn("Could not load drawing:", p.file);
+      schedule(0.5);
+      return;
+    }
+
+    const slide = document.createElement("figure");
+    slide.className = "slide";
+    slide.style.setProperty("--tilt", (Math.random() * 4 - 2).toFixed(2) + "deg");
+    const frame = document.createElement("div");
+    frame.className = "frame";
+    img.alt = p.caption || "A student drawing";
+    img.draggable = false;
+    frame.appendChild(img);
+    const cap = document.createElement("figcaption");
+    cap.className = "caption";
+    cap.textContent = p.caption || "";
+    slide.append(frame, cap);
+    stage.appendChild(slide);
+
+    if (current) {
+      const old = current;
+      old.classList.remove("show");
+      old.classList.add("leave");
+      setTimeout(() => old.remove(), 1700);
+    }
+    current = slide;
+    requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add("show")));
+
+    if (showDots) {
+      [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === index));
+    }
+
+    // Warm up the next picture so it appears instantly
+    if (order[index + 1]) preload(order[index + 1]);
+
+    schedule(SECONDS);
+  }
+
+  function schedule(sec) {
+    clearTimeout(timer);
+    if (!paused) timer = setTimeout(() => go(1), sec * 1000);
+  }
+
+  // ---------- Controls ----------
+  function togglePause() {
+    paused = !paused;
+    document.body.classList.toggle("paused", paused);
+    if (paused) clearTimeout(timer); else schedule(SECONDS);
+  }
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      (document.documentElement.requestFullscreen || function () {}).call(document.documentElement);
+    } else {
+      document.exitFullscreen && document.exitFullscreen();
+    }
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+    else if (e.key === " ") { e.preventDefault(); togglePause(); }
+    else if (e.key === "f" || e.key === "F") toggleFullscreen();
+  });
+  document.addEventListener("click", toggleFullscreen);
+
+  // Hide the cursor and hint when the mouse is still
+  let idleTimer;
+  function wake() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => document.body.classList.add("idle"), 3500);
+  }
+  document.addEventListener("mousemove", wake);
+  wake();
+
+  // Ask the screen not to go to sleep (works in most modern browsers)
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator && document.visibilityState === "visible") {
+        wakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch (err) { /* not supported, carry on */ }
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+  keepAwake();
+
+  // ---------- Fairy lights ----------
+  const lightsSvg = document.getElementById("lights");
+  function drawLights() {
+    const w = window.innerWidth;
+    lightsSvg.setAttribute("viewBox", `0 0 ${w} 70`);
+    const colours = ["#ff5a4f", "#f3c969", "#5fd38d", "#6cb8ff", "#ff9ad5"];
+    const spacing = 70;
+    const count = Math.ceil(w / spacing) + 1;
+    let path = "M 0 8";
+    let bulbs = "";
+    for (let i = 0; i < count; i++) {
+      const x = i * spacing;
+      path += ` Q ${x + spacing / 2} 34 ${x + spacing} 8`;
+      const bx = x + spacing / 2, by = 21;
+      const c = colours[i % colours.length];
+      const delay = ((i * 0.37) % 3).toFixed(2);
+      bulbs += `<g class="bulb" style="animation-delay:${delay}s">
+        <circle cx="${bx}" cy="${by + 12}" r="13" fill="${c}" opacity="0.25"/>
+        <rect x="${bx - 3}" y="${by - 1}" width="6" height="5" rx="1" fill="#2b3a33"/>
+        <ellipse cx="${bx}" cy="${by + 11}" rx="5.5" ry="8" fill="${c}"/>
+      </g>`;
+    }
+    lightsSvg.innerHTML =
+      `<path d="${path}" stroke="#2b3a33" stroke-width="2" fill="none"/>` + bulbs;
+  }
+  drawLights();
+  window.addEventListener("resize", drawLights);
+
+  // ---------- Gentle snowfall ----------
+  const canvas = document.getElementById("snow");
+  const ctx = canvas.getContext("2d");
+  let flakes = [];
+  function sizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    canvas.style.width = innerWidth + "px";
+    canvas.style.height = innerHeight + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.round(Math.min(140, (innerWidth * innerHeight) / 14000));
+    flakes = Array.from({ length: target }, () => makeFlake(true));
+  }
+  function makeFlake(anywhere) {
+    return {
+      x: Math.random() * innerWidth,
+      y: anywhere ? Math.random() * innerHeight : -10,
+      r: 1 + Math.random() * 3,
+      speed: 0.3 + Math.random() * 0.9,
+      sway: Math.random() * Math.PI * 2,
+      alpha: 0.35 + Math.random() * 0.55,
+    };
+  }
+  let lastTime = performance.now();
+  function snow(now) {
+    const dt = Math.min(50, now - lastTime) / 16.7;
+    lastTime = now;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const f of flakes) {
+      f.y += f.speed * dt;
+      f.sway += 0.01 * dt;
+      f.x += Math.sin(f.sway) * 0.4 * dt;
+      if (f.y > innerHeight + 10) Object.assign(f, makeFlake(false));
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${f.alpha})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(snow);
+  }
+  sizeCanvas();
+  window.addEventListener("resize", sizeCanvas);
+  requestAnimationFrame(snow);
+
+  // Start
+  go(1);
+})();
+</script>
+</body>
+</html>
