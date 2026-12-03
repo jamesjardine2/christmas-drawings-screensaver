@@ -257,7 +257,8 @@
       setTimeout(() => old.remove(), 1700);
     }
     current = slide;
-    requestAnimationFrame(() => requestAnimationFrame(() => slide.classList.add("show")));
+    void slide.offsetWidth; // let the browser register the starting position first
+    slide.classList.add("show");
 
     if (showDots) {
       [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === index));
